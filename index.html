@@ -1,0 +1,274 @@
+<html lang="zh-CN"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>线条小狗求和好</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义颜色 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#FF4D6D',      // 红色按钮
+                        secondary: '#4A6FFF',    // 蓝色按钮
+                        success: '#FFB6C1',      // 成功状态粉色背景
+                        neutral: '#F8F9FA',      // 默认背景
+                    },
+                    fontFamily: {
+                        cute: ['"Comic Sans MS"', '"Marker Felt"', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <!-- 自定义工具类 -->
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .btn-transition {
+                transition: all 0.3s ease;
+            }
+            .puppy-scale {
+                transition: transform 0.5s ease;
+            }
+            .puppy-scale:hover {
+                transform: scale(1.05);
+            }
+        }
+    </style>
+</head>
+<body class="bg-neutral min-h-screen flex flex-col items-center justify-center p-4 transition-all duration-700">
+    <div id="app-container" class="text-center max-w-md w-full mx-auto">
+        <!-- 小狗图片区域 -->
+        <div class="mb-8 flex justify-center">
+            <img id="puppy-image" src="https://media.giphy.com/media/obArOeURLU8QIiy306/giphy.gif" alt="线条小狗请求和好" class="w-48 h-48 object-contain puppy-scale">
+        </div>
+        
+        <!-- 文字内容区域 -->
+        <div class="mb-10">
+            <p id="message" class="text-[clamp(1.5rem,5vw,2.5rem)] font-cute text-gray-800 leading-tight">
+                宝宝，可以和我和好吗？
+            </p>
+        </div>
+        
+        <!-- 按钮区域 -->
+        <div id="buttons-container" class="flex gap-4">
+            <button id="yes-btn" class="flex-1 bg-primary hover:bg-primary/90 text-white font-bold py-4 px-6 rounded-full text-lg shadow-lg btn-transition transform hover:scale-105 active:scale-95">好的</button>
+            <button id="no-btn" class="flex-1 bg-secondary hover:bg-secondary/90 text-white font-bold py-4 px-6 rounded-full text-lg shadow-lg btn-transition transform hover:scale-105 active:scale-95">不要</button>
+        </div>
+    </div>
+
+    <script>
+        // 存储所有步骤的数据，按比例设置按钮尺寸
+        const steps = [
+            {
+                message: "宝宝，可以和我和好吗？",
+                image: "https://media.giphy.com/media/obArOeURLU8QIiy306/giphy.gif",  // 贴图1
+                yesRatio: 1,     // 基准比例
+                noRatio: 1,      // 基准比例
+                showNo: true
+            },
+            {
+                message: "给你买好多好吃的！",
+                image: "https://media.giphy.com/media/XtnW3By3X3nLQ3OdNQ/giphy.gif",  // 贴图2
+                yesRatio: 1.3,   // 比基准大30%
+                noRatio: 0.9,    // 比基准小10%
+                showNo: true
+            },
+            {
+                message: "我再也不惹你生气了！",
+                image: "https://media.giphy.com/media/krj2ZCvFXLYoIQAYFU/giphy.gif",  // 贴图3
+                yesRatio: 1.6,   // 比基准大60%
+                noRatio: 0.8,    // 比基准小20%
+                showNo: true
+            },
+            {
+                message: "你的小可爱正在请求你的原谅～",
+                image: "https://media.giphy.com/media/zUFBS1M97Gnupa8UCo/giphy.gif",  // 贴图4
+                yesRatio: 1.9,   // 比基准大90%
+                noRatio: 0.7,    // 比基准小30%
+                showNo: true
+            },
+            {
+                message: "乖乖认错，态度诚恳～",
+                image: "https://media.giphy.com/media/ph5U1ob8omBERjecJb/giphy.gif",  // 贴图5
+                yesRatio: 2.2,   // 比基准大120%
+                noRatio: 0.6,    // 比基准小40%
+                showNo: true
+            },
+            {
+                message: "宝宝，可以和我和好吗",
+                image: "https://media.giphy.com/media/QZAVjmMnFDCcDjrA5X/giphy.gif",  // 贴图6
+                yesRatio: 2.5,   // 比基准大150%
+                noRatio: 0,      // 不显示
+                showNo: false
+            }
+        ];
+        
+        // 按钮基准尺寸（第一步的尺寸）
+        const baseButton = {
+            width: '1fr',    // 基础宽度比例
+            height: 50,      // 基础高度(px)
+            fontSize: 16     // 基础字体大小(px)
+        };
+        
+        // 成功状态的数据
+        const successState = {
+            message: "宝宝你最好啦",
+            image: "https://media.giphy.com/media/uUlrMxHQojJQb0r8Bw/giphy.gif",  // 贴图7
+            background: "bg-success"
+        };
+        
+        // 获取DOM元素
+        const messageElement = document.getElementById('message');
+        const puppyImage = document.getElementById('puppy-image');
+        const yesBtn = document.getElementById('yes-btn');
+        const noBtn = document.getElementById('no-btn');
+        const buttonsContainer = document.getElementById('buttons-container');
+        const bodyElement = document.body;
+        
+        // 当前步骤索引
+        let currentStep = 0;
+        
+        // 更新界面以匹配当前步骤
+        function updateStep(stepIndex) {
+            const step = steps[stepIndex];
+            
+            // 更新消息
+            messageElement.textContent = step.message;
+            
+            // 更新图片（添加淡入效果）
+            puppyImage.style.opacity = "0";
+            setTimeout(() => {
+                puppyImage.src = step.image;
+                puppyImage.alt = step.message;
+                puppyImage.style.opacity = "1";
+            }, 300);
+            
+            // 计算按钮尺寸（按比例）
+            const yesWidth = step.yesRatio;
+            const yesHeight = baseButton.height * step.yesRatio;
+            const yesFontSize = baseButton.fontSize * step.yesRatio;
+            
+            const noWidth = step.noRatio;
+            const noHeight = baseButton.height * step.noRatio;
+            const noFontSize = baseButton.fontSize * step.noRatio;
+            
+            // 应用按钮尺寸
+            yesBtn.style.flex = yesWidth;
+            yesBtn.style.height = `${yesHeight}px`;
+            yesBtn.style.fontSize = `${yesFontSize}px`;
+            yesBtn.style.padding = `${yesHeight * 0.2}px`;  // 内边距也按比例
+            
+            noBtn.style.flex = noWidth;
+            noBtn.style.height = `${noHeight}px`;
+            noBtn.style.fontSize = `${noFontSize}px`;
+            noBtn.style.padding = `${noHeight * 0.2}px`;    // 内边距也按比例
+            
+            // 控制按钮显示
+            if (step.showNo) {
+                noBtn.classList.remove('hidden');
+            } else {
+                noBtn.classList.add('hidden');
+            }
+        }
+        
+        // 处理"好的"按钮点击
+        function handleYes() {
+            // 显示成功状态
+            messageElement.textContent = successState.message;
+            
+            // 更改背景
+            bodyElement.classList.remove('bg-neutral');
+            bodyElement.classList.add(successState.background);
+            
+            // 更新图片
+            puppyImage.style.opacity = "0";
+            setTimeout(() => {
+                puppyImage.src = successState.image;
+                puppyImage.alt = "两只小狗抱在一起";
+                puppyImage.style.opacity = "1";
+            }, 300);
+            
+            // 隐藏按钮
+            buttonsContainer.classList.add('hidden');
+            
+            // 添加庆祝效果
+            addConfetti();
+        }
+        
+        // 处理"不要"按钮点击
+        function handleNo() {
+            // 进入下一步
+            if (currentStep < steps.length - 1) {
+                currentStep++;
+                updateStep(currentStep);
+                
+                // 添加按钮抖动效果
+                noBtn.classList.add('animate-shake');
+                setTimeout(() => {
+                    noBtn.classList.remove('animate-shake');
+                }, 500);
+            }
+        }
+        
+        // 添加庆祝效果
+        function addConfetti() {
+            // 创建50个彩色小方块作为庆祝效果
+            for (let i = 0; i < 50; i++) {
+                const confetti = document.createElement('div');
+                confetti.classList.add('fixed', 'rounded-full', 'opacity-70');
+                
+                // 随机大小、颜色和位置
+                const size = Math.random() * 10 + 5;
+                confetti.style.width = `${size}px`;
+                confetti.style.height = `${size}px`;
+                confetti.style.backgroundColor = `hsl(${Math.random() * 360}, 80%, 60%)`;
+                confetti.style.left = `${Math.random() * 100}vw`;
+                confetti.style.top = `-${size}px`;
+                
+                // 添加动画
+                confetti.style.animation = `fall ${Math.random() * 3 + 2}s linear forwards`;
+                document.body.appendChild(confetti);
+                
+                // 动画结束后移除元素
+                setTimeout(() => {
+                    confetti.remove();
+                }, 5000);
+            }
+        }
+        
+        // 添加下落动画样式
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes fall {
+                to {
+                    transform: translateY(100vh) rotate(720deg);
+                    opacity: 0;
+                }
+            }
+            @keyframes shake {
+                0%, 100% { transform: translateX(0); }
+                25% { transform: translateX(-5px); }
+                75% { transform: translateX(5px); }
+            }
+            .animate-shake {
+                animation: shake 0.5s ease;
+            }
+        `;
+        document.head.appendChild(style);
+        
+        // 绑定事件监听器
+        yesBtn.addEventListener('click', handleYes);
+        noBtn.addEventListener('click', handleNo);
+        
+        // 初始化第一步
+        updateStep(currentStep);
+    </script>
+</body></html>
+    
